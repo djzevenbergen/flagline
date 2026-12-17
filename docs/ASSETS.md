@@ -9,12 +9,14 @@ the recommended direction.
 
 - **Images:** PNG, 32-bit RGBA, sRGB. Draw at 1:1 game scale; Godot scales the whole screen.
 - **One art set for both teams.** Draw anything team-coloured (character body, flag cloth, base
-  markers) in a 3–4 shade **greyscale ramp**. A small shader recolours it blue or orange (the
-  current colours are `#3fb8ff` and `#ff7a45`). This halves the art work.
-- **Palette:** pick one limited palette (24–32 colours) and keep both team colours out of the
-  environment palette so players always pop.
-- **Animations:** export each as a horizontal sprite-sheet PNG (plus Aseprite's JSON if you like).
-  Frame rate guide: 10–12 fps for most, 15–20 fps for fast actions.
+  markers) with the **four reserved greys**: `#5a5a5a` shadow, `#8a8a8a` mid, `#b4b4b4` light,
+  `#dcdcdc` highlight. `shaders/team_recolor.gdshader` swaps exactly those four for shades of
+  blue or orange; every other colour stays as drawn. Don't use those exact greys for anything
+  that shouldn't change colour.
+- **Palette:** `assets_src/palettes/flagline.gpl` (32 colours: the 4 team greys + neutrals and
+  accents that match the current look). Team blue and orange are left out on purpose.
+- **Animations:** one horizontal strip PNG per animation, frames left to right. The game counts
+  frames from the width and sets the frame rates itself.
 - **SFX:** WAV, 16-bit, 44.1 kHz, **mono**. Trim silence; peak around -3 dBFS.
 - **Music:** OGG Vorbis, 44.1 kHz stereo, ~160 kbps, made to loop seamlessly (note the loop
   point). Master around **-14 LUFS**.
@@ -22,7 +24,18 @@ the recommended direction.
 
 ---
 
-## 1. Character (`assets/sprites/player/`)
+## 1. Characters (`assets/sprites/characters/<name>/`, default `assets/sprites/player/`)
+
+Each character has its own folder: `characters/blink/`, `warden/`, `smoke/`, `phantom/`,
+`climber/`, `grappler/`, `leaper/`. They start out filled with **generated placeholders**
+(`tools/make_character_art.gd`) that you open in Pixelorama and redraw. Same file names and
+format in every folder. Missing animations fall back to a similar one; a character with no
+`player_idle.png` uses `assets/sprites/player/` (also used in Classic mode), and with no art
+there either the game draws its built-in shapes. Re-running the generator never overwrites a
+folder that already has art unless you pass `-- --force`.
+
+Keep each character's body in the four team greys so it recolours per team, and give the
+character its own accent colours (visor, gear) from the palette; those stay as drawn.
 
 Canvas **32×32** per frame. The body stands ~16 wide × 28 tall, feet on the bottom pixel row,
 centered. Faces **right**; the game flips it.
@@ -40,8 +53,10 @@ centered. Faces **right**; the game flips it.
 | `dash` | 3 | stretched pose |
 | `tagged` | 6 | gets tagged and vanishes |
 | `respawn` | 6 | materializes |
+| `climb` | 4 | climbing a wall on the right (Climber; falls back to `wall_slide`) |
+| `grapple` | 2 | pulled along the rope, arm up-forward (falls back to `jump_rise`) |
 
-Total: about 40 frames, one set, recoloured per team. The carried flag is a separate overlay (section 2).
+Total: about 45 frames per character, recoloured per team. The carried flag is a separate overlay (section 2).
 
 *Later, for customization:* swappable hats or visors at 32×32, same frame layout as the body.
 
@@ -54,10 +69,24 @@ Total: about 40 frames, one set, recoloured per team. The carried flag is a sepa
 | `flag_base` | 48×16 | 1 | pedestal/plate under the home flag |
 | `flag_base_glow` | 64×32 | 4 | pulsing glow, additive |
 
-## 3. Tiles (`assets/tiles/`)
+## 3. Tiles and map looks (`assets/tiles/<theme>/`)
 
-The game renders tiles in code right now; I'll switch it to a Godot TileMapLayer with
-**terrain autotiling** once these exist.
+**Live now:** every map has a look (theme): `default` plus one per character (`blink`,
+`warden`, `smoke`, `phantom`, `climber`, `grappler`, `leaper`). Each theme folder holds
+placeholder textures from `tools/make_map_art.gd`; redraw them in Pixelorama, keeping the sizes:
+
+| File | Size | Notes |
+|---|---|---|
+| `tile.png` | 24×24 | inside of solid tiles, tiled. Must wrap seamlessly. Tinted slightly toward each team's colour |
+| `top.png` | 24×6 (transparent below the edge) | drawn on the top of every exposed tile: grass, trim, studs |
+| `water.png` | 24×24 | water pattern, drawn semi-transparent over players (they look submerged) |
+| `background.png` | any, e.g. 128×128 | tiled behind the whole map. Keep it low-contrast |
+
+Delete a file to fall back to the theme's flat colours (set in `scripts/game/map_themes.gd`,
+along with each theme's name). Rerunning the tool skips folders that already have a `tile.png`;
+`-- --force` overwrites them.
+
+**Later:** the full autotile set below, for a TileMapLayer with **terrain autotiling**.
 
 | File | Size | Notes |
 |---|---|---|
@@ -191,9 +220,8 @@ About 45 files total.
 
 | Job | Use | Cost | Why |
 |---|---|---|---|
-| Sprites, animation, tiles, FX, UI pieces | **Aseprite** | $20 (or free to compile from source) | the standard for pixel art; exports sprite sheets and has tile mode for seamless tiles |
-| ... free alternative | Pixelorama | free | built with Godot, similar workflow |
-| Backgrounds | Aseprite (pixel) or **Krita** (painted) | free (Krita) | Krita has a wrap-around mode for seamless layers |
+| Sprites, animation, tiles, FX, UI pieces | **Pixelorama** | free | built with Godot; layers, animation tags, onion skinning, tile mode, sprite-sheet export |
+| Backgrounds | Pixelorama (pixel) or **Krita** (painted) | free | Pixelorama's tile mode and Krita's wrap-around mode help with seamless layers |
 | Logo, icons, splash | **Figma** or Inkscape | free | vector, exports PNG at any size |
 | Setting up tiles | Godot's own TileSet editor | free | paint terrain bits on the 47-tile set |
 | Retro SFX | **jsfxr** / ChipTone (browser) | free | instant game-y sounds |
@@ -201,6 +229,35 @@ About 45 files total.
 | Music, loops and intensity stems | **Ableton Live** | owned | Session view suits loop-based game music; export stems for the intensity layer |
 | Loudness check | Youlean Loudness Meter | free | hit -14 LUFS |
 | Converting WAV to OGG | **ffmpeg** (`brew install ffmpeg`) | free | Ableton can't export OGG |
+
+## Pixelorama workflow (sprites)
+
+**One-time setup**
+1. Palettes panel, then import `assets_src/palettes/flagline.gpl`.
+2. Keep your `.pxo` project files in `assets_src/sprites/` (Godot ignores `assets_src/`, git keeps them).
+
+**The character** (`assets_src/sprites/player.pxo`)
+1. New project, **32×32**, transparent.
+2. Import `assets_src/guides/player_frame_guide.png` as a new layer and lock it. The red box is
+   the 16×28 hitbox, so the body should fill it and the feet sit on the bottom row. Draw facing **right**.
+3. Animate on a layer above it. Turn on onion skinning. Give each animation its own frame range
+   and an **animation tag** named exactly as in section 1 (`idle`, `run`, `jump_rise`, ...).
+4. Set the frame durations however you like while drawing. The game uses its own frame rates
+   (idle 8, run 14, dash 18 fps, and so on; see `scripts/game/player_art.gd`).
+5. **Hide the guide layer**, then export each tag: File, Export, the **Spritesheet** tab, pick the
+   tag under frames, a **single row**, and save as
+   `assets/sprites/player/player_<tag>.png` (for example `player_run.png`).
+6. Run `./run.sh` (it imports new art, then starts the game). What you exported shows up
+   immediately. Animations you haven't drawn yet fall back to a similar one (run falls back to
+   idle, wall slide to fall, and so on). With no `player_idle.png` at all, the old built-in shapes are used.
+
+**Tips**
+- Start with `idle` and `run`; those two make it feel real.
+- Keep a 1 px dark outline (`ink #0b0e17`) so players read against any background.
+- The visor/face side shows which way you're facing; the game flips the sprite for left.
+- `tagged` plays once where the player was tagged; `respawn` plays once at spawn.
+- If you lose the palette or guides, `godot --headless -s tools/make_art_guides.gd` writes them
+  again.
 
 ## Ableton export settings
 

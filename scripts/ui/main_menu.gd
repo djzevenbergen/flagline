@@ -18,10 +18,12 @@ func _init(a: App, status := "") -> void:
 	name_edit.text = Settings.player_name
 	name_edit.max_length = 16
 	name_edit.text_changed.connect(func(t: String) -> void:
-		Settings.player_name = t.strip_edges() if t.strip_edges() != "" else "Player"
+		Settings.name_is_temporary = false
+		Settings.player_name = t.strip_edges() if t.strip_edges() != "" else Settings.DEFAULT_NAME
 		Settings.save())
 	box.add_child(UiTheme.row([UiTheme.label("Name"), UiTheme.expand(name_edit)]))
 
+	box.add_child(UiTheme.button("Story", app.show_story))
 	box.add_child(UiTheme.button("Play vs bots", app.show_offline_setup))
 	if OS.has_feature("web"):
 		box.add_child(UiTheme.label("Browsers can join games but not host them.", 14, UiTheme.MUTED, HORIZONTAL_ALIGNMENT_CENTER, true))

@@ -18,7 +18,8 @@ func _init(a: App) -> void:
 	name_edit.text = Settings.player_name
 	name_edit.max_length = 16
 	name_edit.text_changed.connect(func(t: String) -> void:
-		Settings.player_name = t.strip_edges() if t.strip_edges() != "" else "Player")
+		Settings.name_is_temporary = false
+		Settings.player_name = t.strip_edges() if t.strip_edges() != "" else Settings.DEFAULT_NAME)
 	_add(grid, "Name", name_edit)
 
 	_add(grid, "Volume", _slider(Settings.master_volume, func(v: float) -> void:
@@ -37,6 +38,9 @@ func _init(a: App) -> void:
 	_add(grid, "Talk to", channel)
 
 	box.add_child(UiTheme.label("Proximity voice is a match setting, chosen in the lobby.", 14, UiTheme.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	box.add_child(UiTheme.button("Controller buttons", func() -> void:
+		Settings.save()
+		app.show_controller()))
 	box.add_child(UiTheme.button("Done", func() -> void:
 		Settings.save()
 		app.show_menu()))

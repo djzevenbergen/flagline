@@ -9,6 +9,7 @@ extends RefCounted
 ## validated with this graph too.
 
 const MAX_JUMP_UP := 5      # tiles; the player's full jump is ~6
+const MAX_JUMP_UP_WATER := 3
 const MAX_JUMP_ACROSS := 5
 const MAX_DROP := 12
 
@@ -51,7 +52,9 @@ func _connect_from(x: int, y: int) -> void:
 			var tx: int = x + dir * dx
 			# Jump up: column above us clear to above the target's head,
 			# then the target's row (and head row) clear across.
-			for up in range(1, MAX_JUMP_UP + 1):
+			# Jumps out of water are weaker (see Player.WATER_JUMP).
+			var max_up := MAX_JUMP_UP_WATER if level.is_water(x, y) else MAX_JUMP_UP
+			for up in range(1, max_up + 1):
 				var ty := y - up
 				if standable(tx, ty) and _jump_up_clear(x, y, tx, ty, dir):
 					astar.connect_points(from, _id(tx, ty), false)

@@ -5,8 +5,11 @@ extends Node
 ## Mouse: left = use tool, right = erase, middle-drag or WASD/arrows = pan,
 ## wheel = zoom. Mirror (on by default) keeps both halves identical so the
 ## map stays fair; flags and spawns mirror too.
+##
+## Preset maps (MapPresets) can be loaded, edited and, when running from the
+## project folder, saved back to res://maps with "Save preset".
 
-enum Tool { PAINT, ERASE, FLAG, SPAWN }
+enum Tool { PAINT, ERASE, FLAG, SPAWN, WATER }
 
 var app: App
 var level: LevelData
@@ -21,6 +24,8 @@ var _status: Label
 var _name: LineEdit
 var _load: OptionButton
 var _tool_buttons: Array[Button] = []
+var _theme: OptionButton
+var _preset_id := ""   # set when a preset map is loaded
 
 
 func _init(a: App) -> void:
@@ -43,7 +48,7 @@ func _ready() -> void:
 	_camera.make_current()
 	_build_ui()
 	_select_tool(Tool.PAINT)
-	_set_status("Left click: paint   Right click: erase   Middle drag / WASD: pan   Wheel: zoom")
+	_set_status("Left click: paint (or water)   Right click: erase   Middle drag / WASD: pan   Wheel: zoom")
 
 
 func _build_ui() -> void:
@@ -63,9 +68,9 @@ func _build_ui() -> void:
 	var row1 := HBoxContainer.new()
 	row1.add_theme_constant_override("separation", 8)
 	v.add_child(row1)
-	for t in [Tool.PAINT, Tool.ERASE, Tool.FLAG, Tool.SPAWN]:
+	for t in [Tool.PAINT, Tool.ERASE, Tool.FLAG, Tool.SPAWN, Tool.WATER]:
 		var b := Button.new()
-		b.text = ["Paint", "Erase", "Flag", "Spawn"][t]
+		b.text = ["Paint", "Erase", "Flag", "Spawn", "Water"][t]
 		b.toggle_mode = true
 		var tt: Tool = t
 		b.pressed.connect(func() -> void: _select_tool(tt))
@@ -76,6 +81,13 @@ func _build_ui() -> void:
 	mirror_box.button_pressed = mirror
 	mirror_box.toggled.connect(func(on: bool) -> void: mirror = on)
 	row1.add_child(mirror_box)
+	_theme = OptionButton.new()
+	for id: String in MapThemes.THEMES:
+		_theme.add_item("Look: " + String(MapThemes.THEMES[id]["name"]))
+	_theme.item_selected.connect(func(i: int) -> void:
+		level.theme = MapThemes.THEMES.keys()[i]
+		_view.queue_redraw())
+	row1.add_child(_theme)
 	row1.add_child(VSeparator.new())
 	row1.add_child(UiTheme.button("Blank", func() -> void: _replace(LevelData.blank(level.width, level.height))))
 	row1.add_child(UiTheme.button("Generate", func() -> void: _replace(LevelGenerator.generate(randi() % 1000000))))
@@ -96,6 +108,8 @@ func _build_ui() -> void:
 	_load.custom_minimum_size = Vector2(220, 0)
 	row2.add_child(_load)
 	row2.add_child(UiTheme.button("Load", _load_selected))
+	if not OS.has_feature("template"):  # running from the project folder: presets are writable
+		row2.add_child(UiTheme.button("Save preset", _save_preset))
 	_status = UiTheme.label("", 15, UiTheme.MUTED)
 	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_status.clip_text = true
@@ -105,8 +119,16 @@ func _build_ui() -> void:
 
 func _refresh_load_list() -> void:
 	_load.clear()
+	for id: String in MapPresets.ids():
+		_load.add_item("Preset: %s (%s)" % [MapPresets.title(id), id])
 	for n in LevelStore.list():
 		_load.add_item(n)
+	_sync_theme()
+
+
+func _sync_theme() -> void:
+	if _theme != null:
+		_theme.select(maxi(MapThemes.THEMES.keys().find(level.theme), 0))
 
 
 func _set_status(text: String, bad := false) -> void:
@@ -125,6 +147,7 @@ func _replace(new_level: LevelData) -> void:
 	app.editor_level = level
 	_view.build(level, false)
 	_marks.queue_redraw()
+	_sync_theme()
 
 
 func _check() -> void:
@@ -155,6 +178,14 @@ func _save() -> void:
 func _load_selected() -> void:
 	if _load.selected < 0:
 		return
+	var presets := MapPresets.ids()
+	if _load.selected < presets.size():
+		_preset_id = presets[_load.selected]
+		_replace(MapPresets.load_preset(_preset_id))
+		_name.text = _preset_id
+		_set_status("Loaded preset %s. Edit it, then Save preset to update res://maps/%s.json." % [level.title, _preset_id])
+		return
+	_preset_id = ""
 	var n := _load.get_item_text(_load.selected)
 	var l := LevelStore.load_level(n)
 	if l == null:
@@ -164,6 +195,25 @@ func _load_selected() -> void:
 	app.editor_level_name = n
 	_replace(l)
 	_set_status("Loaded %s." % n)
+
+
+## Write the map back over its preset file (res://maps/<id>.json).
+func _save_preset() -> void:
+	var id := _preset_id if _preset_id != "" else level.theme
+	if not MapPresets.PRESETS.has(id):
+		_set_status("Load a preset first (or pick a preset's look) to save over it.", true)
+		return
+	level.enforce_border()
+	var problem := LevelStore.validate(level)
+	if problem != "":
+		_set_status("Not saved: " + problem, true)
+		return
+	level.theme = id
+	level.title = MapPresets.title(id)
+	if MapPresets.save_preset(id, level) != OK:
+		_set_status("Couldn't write res://maps/%s.json." % id, true)
+		return
+	_set_status("Saved preset %s to res://maps/%s.json." % [level.title, id])
 
 
 func _playtest() -> void:
@@ -240,6 +290,9 @@ func _use_tool(c: Vector2i, _pressed: bool) -> void:
 			_place_flag(c)
 		Tool.SPAWN:
 			_toggle_spawn(c)
+		Tool.WATER:
+			_stroke = 1
+			_paint(c, true)
 
 
 func _mirror_cell(c: Vector2i) -> Vector2i:
@@ -255,8 +308,12 @@ func _paint(c: Vector2i, solid: bool) -> void:
 	for cell: Vector2i in cells:
 		var border := cell.x == 0 or cell.y == 0 or cell.x == level.width - 1 or cell.y == level.height - 1
 		if not border:
-			level.set_solid(cell.x, cell.y, solid)
+			var t := LevelData.EMPTY
+			if solid:
+				t = LevelData.WATER if tool == Tool.WATER else LevelData.SOLID
+			level.set_tile(cell.x, cell.y, t)
 	_view.queue_redraw()
+	_view.refresh_water()
 
 
 func _place_flag(c: Vector2i) -> void:

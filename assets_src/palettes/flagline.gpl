@@ -1,0 +1,36 @@
+GIMP Palette
+Name: Flagline
+Columns: 8
+#
+ 90  90  90	team shadow (recoloured)
+138 138 138	team mid (recoloured)
+180 180 180	team light (recoloured)
+220 220 220	team highlight (recoloured)
+ 11  14  23	ink
+ 20  24  42	night
+ 30  35  56	deep
+ 38  43  64	tile
+ 50  58  86	slate
+ 58  65  96	steel dark
+ 75  84 120	steel
+107 116 153	steel light
+139 147 184	edge
+170 177 207	mist
+208 213 234	cloud
+244 246 255	white
+125 249 255	visor glow
+ 46 196 182	teal
+123 211 137	green
+ 62 124  89	moss
+255 209 102	yellow
+201 162  39	gold
+239  71 111	red
+140  47  74	wine
+155  93 229	violet
+ 75  46 107	plum
+216 195 165	sand
+141 106  90	brown
+ 74  58  58	dark brown
+242 201 160	skin light
+198 139  94	skin mid
+122  75  53	skin dark

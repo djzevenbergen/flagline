@@ -73,7 +73,9 @@ func host(port: int, dedicated_server: bool) -> Error:
 	multiplayer.multiplayer_peer = peer
 	online = true
 	dedicated = dedicated_server
-	lobby = {"leader": 0, "in_match": false, "config": MatchConfig.new().to_dict(), "players": {}}
+	var cfg := MatchConfig.new()
+	cfg.show_minimap = false  # online matches default to no minimap (the leader can turn it on)
+	lobby = {"leader": 0, "in_match": false, "config": cfg.to_dict(), "players": {}}
 	if not dedicated:
 		lobby["players"][1] = {"name": Settings.player_name, "team": 0}
 		lobby["leader"] = 1
@@ -235,7 +237,7 @@ func _req_start(custom_level: Dictionary) -> void:
 	if level == null:
 		if cfg.map_kind != MatchConfig.MapKind.SEED:
 			cfg.seed_value = randi() % 1000000
-		level = LevelGenerator.generate(cfg.seed_value)
+		level = MapPresets.level_for_config(cfg)  # preset maps are sent to clients like any level
 	var humans := []
 	for id: int in lobby_players():
 		humans.append({"peer": id, "name": lobby_players()[id]["name"], "team": lobby_players()[id]["team"]})
@@ -275,6 +277,17 @@ func _back_to_lobby() -> void:
 
 
 # --- Match traffic ------------------------------------------------------------
+
+## Ultra mode class pick (ready = locked in).
+func request_class(class_id: int, ready: bool) -> void:
+	_call_server(&"_req_class", [class_id, ready])
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _req_class(class_id: int, ready: bool) -> void:
+	if is_server() and world != null:
+		world.set_class(_sender(), class_id, ready)
+
 
 func send_input(seq: int, data: PackedByteArray) -> void:
 	if not connected():
@@ -352,13 +365,25 @@ func team_of(peer: int) -> int:
 	return -1
 
 
+## Who hears whom:
+## - Teammates always hear each other, near or far.
+## - On the "All" channel enemies hear you too; with proximity voice on,
+##   only enemies within PROXIMITY_RANGE of you.
+## - On the "Team" channel enemies never hear you.
 func can_hear(listener: int, speaker: int, channel: int) -> bool:
-	if channel == Settings.VoiceChannel.TEAM and team_of(listener) != team_of(speaker):
+	var same_team := team_of(listener) == team_of(speaker)
+	if same_team:
+		return true
+	if channel == Settings.VoiceChannel.TEAM:
 		return false
 	if world != null and lobby.get("in_match", false) and world.config.proximity_voice:
 		var lp := world.player_for_peer(listener)
 		var sp := world.player_for_peer(speaker)
 		if lp == null or sp == null:
-			return lp == null and sp == null  # spectators only hear each other
-		return lp.alive and world.can_see(lp, sp)
+			return false  # spectators don't hear players' open chat in proximity matches
+		return lp.global_position.distance_to(sp.global_position) <= PROXIMITY_RANGE
 	return true
+
+
+## Proximity voice range in pixels (about 15 tiles: the enemy right around you).
+const PROXIMITY_RANGE := 360.0
