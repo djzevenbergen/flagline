@@ -84,6 +84,7 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("voice_channel") and not typing:
 		Settings.voice_channel = Settings.VoiceChannel.ALL if Settings.voice_channel == Settings.VoiceChannel.TEAM \
 			else Settings.VoiceChannel.TEAM
+		Settings.make_permanent("voice_channel")
 		Settings.save()
 	if not Net.online:
 		transmitting = false

@@ -1,0 +1,16 @@
+# Flagline online server. See server/README.md.
+services:
+  flagline:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"   # local only; Tailscale Funnel (or a reverse proxy) publishes it
+    environment:
+      MAX_ROOMS: "20"           # simultaneous rooms
+      ROOM_IDLE_EXIT: "300"     # seconds a room stays open with nobody in it
+      ROOMS_PER_IP: "5"         # room creations per address per 10 minutes
+    mem_limit: 3g
+    pids_limit: 512
+    read_only: false
+    security_opt:
+      - no-new-privileges:true

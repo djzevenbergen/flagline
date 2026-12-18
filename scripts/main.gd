@@ -5,6 +5,8 @@ extends Node
 ##
 ## Command-line options (after `--`):
 ##   --server [--port=N]      dedicated headless server (no local player)
+##   --create-room=URL        create a room on that room service and join it (not saved)
+##   --idle-exit=SECONDS      with --server: quit after that long with nobody connected
 ##   --host / --join=ADDR     skip the menu and host or join
 ##   --name=NAME              player name for this run
 ##   --autopilot              a bot drives your player (online testing)
@@ -55,13 +57,13 @@ func _ready() -> void:
 	RenderingServer.set_default_clear_color(LevelView.BG)
 	port = int(args.get("port", Net.DEFAULT_PORT))
 	if args.has("name"):
-		Settings.player_name = String(args["name"])
-		Settings.name_is_temporary = true
+		Settings.set_temporary("player_name", String(args["name"]))
 	if args.has("voice-channel"):
-		Settings.voice_channel = Settings.VoiceChannel.ALL if args["voice-channel"] == "all" else Settings.VoiceChannel.TEAM
+		Settings.set_temporary("voice_channel",
+			Settings.VoiceChannel.ALL if args["voice-channel"] == "all" else Settings.VoiceChannel.TEAM)
 	Voice.test_tone = args.has("voice-tone")
 	if args.has("no-mic"):
-		Settings.voice_mode = Settings.VoiceMode.OFF  # this run only; not saved
+		Settings.set_temporary("voice_mode", Settings.VoiceMode.OFF)
 	offline_config.team_size = clampi(int(args.get("team-size", 3)), 1, 3)
 	offline_config.score_to_win = int(args.get("score", 3))
 	offline_config.bot_level = clampi(int(args.get("bot-level", 5)), 1, 9)
@@ -101,8 +103,16 @@ func _ready() -> void:
 		show_menu(reason))
 
 	if args.has("server"):
+		Engine.max_fps = 60  # nothing to draw; don't spin the CPU
 		var err := Net.host(port, true)
 		print("Dedicated server %s on port %d" % ["listening" if err == OK else "FAILED (%s)" % error_string(err), port])
+		if err != OK:
+			get_tree().quit(1)
+		elif args.has("idle-exit"):
+			_quit_when_idle(float(args["idle-exit"]))
+		return
+	if args.has("create-room"):
+		create_room(String(args["create-room"]))
 		return
 	if args.has("story"):
 		# --story=Character,tier(0-3),stage(1-20), e.g. --story=Grappler,1,5
@@ -187,6 +197,22 @@ func show_offline_setup() -> void:
 	_set_screen(OfflineSetup.new(self))
 
 
+## Dedicated server: quit once nobody has been connected for `limit` seconds
+## (counted from startup too, so a room nobody joins goes away).
+func _quit_when_idle(limit: float) -> void:
+	var idle := {"t": 0.0}
+	var timer := Timer.new()
+	timer.wait_time = 5.0
+	timer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(timer)
+	timer.timeout.connect(func() -> void:
+		idle["t"] = idle["t"] + 5.0 if Net.lobby_players().is_empty() else 0.0
+		if idle["t"] >= limit:
+			print("Idle for %ds, shutting down." % int(limit))
+			get_tree().quit())
+	timer.start()
+
+
 func show_settings() -> void:
 	_set_screen(SettingsScreen.new(self))
 
@@ -212,6 +238,36 @@ func host_game() -> void:
 		show_menu("Couldn't host on port %d (%s)." % [port, error_string(err)])
 		return
 	show_lobby()
+
+
+## Ask the room service for a new room, then join it as its first player
+## (which makes you the lobby leader).
+func create_room(server_override := "") -> void:
+	var server := server_override if server_override != "" else Settings.online_server.strip_edges()
+	if server == "":
+		show_menu("Set the game server in Settings first.")
+		return
+	server = Net.normalize_server(server)
+	var req := HTTPRequest.new()
+	req.timeout = 15.0
+	add_child(req)
+	req.request_completed.connect(func(result: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
+		req.queue_free()
+		var data = JSON.parse_string(body.get_string_from_utf8()) if body.size() > 0 else null
+		if result != HTTPRequest.RESULT_SUCCESS:
+			show_menu("Couldn't reach the game server at %s." % server)
+		elif code != 200 or not (data is Dictionary) or not data.has("code"):
+			var msg: String = data.get("error", "") if data is Dictionary else ""
+			show_menu(msg if msg != "" else "The game server couldn't make a room (HTTP %d)." % code)
+		else:
+			print("ROOM %s" % Net.room_link(server, String(data["code"])))
+			join_game(Net.room_link(server, String(data["code"]))))
+	var err := req.request(server + "/api/rooms", [], HTTPClient.METHOD_POST, "")
+	if err != OK:
+		req.queue_free()
+		show_menu("Couldn't reach the game server at %s." % server)
+		return
+	show_menu("Creating a room...")
 
 
 func join_game(address: String) -> void:

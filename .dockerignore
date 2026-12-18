@@ -1,0 +1,7 @@
+.git
+.godot
+export
+assets_src
+Dockerfile
+docker-compose.yml
+*.md

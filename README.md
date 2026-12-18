@@ -32,13 +32,14 @@ A controller (Xbox, PlayStation or most others) works as soon as it's plugged in
 
 **Playing together online**
 
-One person hosts (Main menu > Host online game) and the others join by typing the host's address.
-
-- **Same Wi-Fi or home network:** join with the LAN address shown in the host's lobby, e.g. `192.168.1.20`.
-- **Over the internet:** the host's router must forward port **9080 (TCP)** to the host's
-  computer, and friends join with the host's public IP. Without port forwarding, a free
-  virtual-LAN tool like Tailscale or ZeroTier works too: everyone joins the same network and uses
-  the host's address on it.
+- **Online rooms:** whoever runs the room server (see [server/README.md](server/README.md)) puts its
+  address in **Settings > Game server**, clicks **Create online room**, and shares the code or the
+  invite link. Friends paste the link (or type the code, if they've set the same game server)
+  into **Join**. No ports to open. First-test checklist: [docs/ONLINE-ROOMS-TEST.md](docs/ONLINE-ROOMS-TEST.md).
+- **Same Wi-Fi or home network:** click **Host on this network** and others join with the LAN
+  address shown in the lobby, e.g. `192.168.1.20`.
+- **Hosting directly over the internet:** the host's router must forward port **9080 (TCP)**,
+  and friends join with the host's public IP.
 
 ## Play from source
 
@@ -81,9 +82,11 @@ aiming and Start (pause) are fixed. The layout is saved in `user://settings.cfg`
 
 ## Online
 
-- **Host:** Main menu, then Host online game. The lobby lists the LAN addresses to share. Port
+- **Rooms:** Create online room (needs a room server, see [server/README.md](server/README.md))
+  gives a code and an invite link; friends type the code or paste the link into Join.
+- **Host:** Main menu, then Host on this network. The lobby lists the LAN addresses to share. Port
   9080 (TCP) must be reachable for players outside your network.
-- **Join:** type the host's address (`192.168.1.20`, `host:9080` or a `ws://` / `wss://` URL).
+- **Join:** type a room code, paste an invite link, or type the host's address (`192.168.1.20`, `host:9080` or a `ws://` / `wss://` URL).
 - **Dedicated server:** `godot --headless --path . -- --server --port=9080`. The first player to
   join becomes the lobby leader.
 - The lobby leader picks team size (1v1 to 3v3), score to win, map (random, seed, a preset, or one

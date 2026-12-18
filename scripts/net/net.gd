@@ -23,6 +23,9 @@ var world: MatchWorld = null
 ##  "players": {peer: {"name": String, "team": int}}}
 var lobby := {}
 var _current_match: Array = []
+## Set while in a room from the room service (see server/README.md).
+var room_code := ""
+var room_server := ""
 var _local_sender := 0  # set while the host calls server functions directly
 
 
@@ -84,10 +87,18 @@ func host(port: int, dedicated_server: bool) -> Error:
 	return OK
 
 
-## address: "host", "host:port" or a full ws:// / wss:// URL.
+## address: "host", "host:port", a full ws:// / wss:// URL, a room link
+## (https://server/r/CODE) or a room code (uses Settings.online_server).
 func join(address: String) -> Error:
 	var url := address.strip_edges()
-	if not url.contains("://"):
+	var room := parse_room(url)
+	room_code = ""
+	room_server = ""
+	if not room.is_empty():
+		room_code = room["code"]
+		room_server = room["server"]
+		url = room_ws_url(room_server, room_code)
+	elif not url.contains("://"):
 		if not url.contains(":"):
 			url += ":%d" % DEFAULT_PORT
 		url = "ws://" + url
@@ -100,6 +111,44 @@ func join(address: String) -> Error:
 	dedicated = false
 	lobby = {}
 	return OK
+
+
+## {"server", "code"} if text is a room link or a room code, else {}.
+static func parse_room(text: String) -> Dictionary:
+	var t := text.strip_edges()
+	var i := t.find("/r/")
+	if i > 0:
+		var code := t.substr(i + 3).trim_suffix("/").to_upper()
+		if _is_code(code):
+			return {"server": normalize_server(t.substr(0, i)), "code": code}
+	if _is_code(t.to_upper()) and Settings.online_server.strip_edges() != "":
+		return {"server": normalize_server(Settings.online_server), "code": t.to_upper()}
+	return {}
+
+
+static func _is_code(c: String) -> bool:
+	if c.length() != 5:
+		return false
+	for ch in c:
+		if not ((ch >= "A" and ch <= "Z") or (ch >= "0" and ch <= "9")):
+			return false
+	return true
+
+
+## "example.com" -> "https://example.com"; trailing slashes removed.
+static func normalize_server(s: String) -> String:
+	var t := s.strip_edges().trim_suffix("/")
+	if not t.contains("://"):
+		t = "https://" + t
+	return t
+
+
+static func room_ws_url(server: String, code: String) -> String:
+	return server.replace("https://", "wss://").replace("http://", "ws://") + "/play/" + code
+
+
+static func room_link(server: String, code: String) -> String:
+	return server + "/r/" + code
 
 
 func leave() -> void:
@@ -115,6 +164,8 @@ func _shutdown(reason: String) -> void:
 	world = null
 	lobby = {}
 	_current_match = []
+	room_code = ""
+	room_server = ""
 	Voice.stop_mic()
 	left.emit(reason)
 

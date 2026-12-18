@@ -18,7 +18,7 @@ func _init(a: App) -> void:
 	name_edit.text = Settings.player_name
 	name_edit.max_length = 16
 	name_edit.text_changed.connect(func(t: String) -> void:
-		Settings.name_is_temporary = false
+		Settings.make_permanent("player_name")
 		Settings.player_name = t.strip_edges() if t.strip_edges() != "" else Settings.DEFAULT_NAME)
 	_add(grid, "Name", name_edit)
 
@@ -29,12 +29,22 @@ func _init(a: App) -> void:
 		Settings.voice_volume = v
 		Voice.apply_volume()))
 
+	var server_edit := LineEdit.new()
+	server_edit.text = Settings.online_server
+	server_edit.placeholder_text = "https://... (for online rooms)"
+	server_edit.text_changed.connect(func(t: String) -> void: Settings.online_server = t.strip_edges())
+	_add(grid, "Game server", server_edit)
+
 	var mode := UiTheme.option(["Push to talk (V)", "Open mic", "Off"], Settings.voice_mode)
-	mode.item_selected.connect(func(i: int) -> void: Settings.voice_mode = i as Settings.VoiceMode)
+	mode.item_selected.connect(func(i: int) -> void:
+		Settings.make_permanent("voice_mode")
+		Settings.voice_mode = i as Settings.VoiceMode)
 	_add(grid, "Voice", mode)
 
 	var channel := UiTheme.option(["My team", "Whole server"], Settings.voice_channel)
-	channel.item_selected.connect(func(i: int) -> void: Settings.voice_channel = i as Settings.VoiceChannel)
+	channel.item_selected.connect(func(i: int) -> void:
+		Settings.make_permanent("voice_channel")
+		Settings.voice_channel = i as Settings.VoiceChannel)
 	_add(grid, "Talk to", channel)
 
 	box.add_child(UiTheme.label("Proximity voice is a match setting, chosen in the lobby.", 14, UiTheme.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))

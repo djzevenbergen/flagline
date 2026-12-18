@@ -18,7 +18,7 @@ func _init(a: App, status := "") -> void:
 	name_edit.text = Settings.player_name
 	name_edit.max_length = 16
 	name_edit.text_changed.connect(func(t: String) -> void:
-		Settings.name_is_temporary = false
+		Settings.make_permanent("player_name")
 		Settings.player_name = t.strip_edges() if t.strip_edges() != "" else Settings.DEFAULT_NAME
 		Settings.save())
 	box.add_child(UiTheme.row([UiTheme.label("Name"), UiTheme.expand(name_edit)]))
@@ -28,11 +28,14 @@ func _init(a: App, status := "") -> void:
 	if OS.has_feature("web"):
 		box.add_child(UiTheme.label("Browsers can join games but not host them.", 14, UiTheme.MUTED, HORIZONTAL_ALIGNMENT_CENTER, true))
 	else:
-		box.add_child(UiTheme.button("Host online game", app.host_game))
+		box.add_child(UiTheme.row([
+			UiTheme.expand(UiTheme.button("Create online room", app.create_room)),
+			UiTheme.expand(UiTheme.button("Host on this network", app.host_game)),
+		]))
 
 	_address = LineEdit.new()
 	_address.text = Settings.last_address
-	_address.placeholder_text = "address or address:port"
+	_address.placeholder_text = "room code, room link, or address"
 	_address.text_submitted.connect(func(_t: String) -> void: _join())
 	box.add_child(UiTheme.row([UiTheme.expand(_address), UiTheme.button("Join", _join)]))
 
@@ -41,7 +44,8 @@ func _init(a: App, status := "") -> void:
 	if not OS.has_feature("web") and not OS.has_feature("mobile"):
 		box.add_child(UiTheme.button("Quit", func() -> void: get_tree().quit()))
 
-	_status = UiTheme.label(status, 15, Color("ff9b7a"), HORIZONTAL_ALIGNMENT_CENTER, true)
+	var ok := status.ends_with("...")
+	_status = UiTheme.label(status, 15, UiTheme.MUTED if ok else Color("ff9b7a"), HORIZONTAL_ALIGNMENT_CENTER, true)
 	box.add_child(_status)
 
 

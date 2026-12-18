@@ -96,6 +96,7 @@ func _ready() -> void:
 	_charges_and_story()
 	await _maps_and_leaderboard()
 	_controller_bindings()
+	_room_links()
 
 	print("%d failure(s)" % failures)
 	get_tree().quit(1 if failures > 0 else 0)
@@ -156,6 +157,27 @@ func _charges_and_story() -> void:
 	var rivals := roster.filter(func(e: Dictionary) -> bool: return e["team"] == 1 and e["class"] == Loadouts.Id.PHANTOM)
 	check("rival is your own character", rivals.size() >= 1)
 	check("characters have their own art", PlayerArt.frames(Loadouts.Id.WARDEN) != PlayerArt.frames(Loadouts.Id.BLINK))
+
+
+func _room_links() -> void:
+	var r := Net.parse_room("https://box.example.ts.net/r/kx7pq/")
+	check("room link parses", r.get("server") == "https://box.example.ts.net" and r.get("code") == "KX7PQ")
+	check("room ws url", Net.room_ws_url(r["server"], r["code"]) == "wss://box.example.ts.net/play/KX7PQ")
+	check("local room link", Net.room_ws_url(Net.parse_room("http://127.0.0.1:8080/r/AB2CD")["server"], "AB2CD") == "ws://127.0.0.1:8080/play/AB2CD")
+	var saved := Settings.online_server
+	Settings.online_server = "games.example.com"
+	var c := Net.parse_room("ab2cd")
+	check("bare room code uses the game server", c.get("server") == "https://games.example.com" and c.get("code") == "AB2CD")
+	check("plain address isn't a room", Net.parse_room("192.168.1.20").is_empty() and Net.parse_room("host:9080").is_empty())
+	Settings.online_server = ""
+	check("code without a server isn't a room", Net.parse_room("AB2CD").is_empty())
+	Settings.online_server = saved
+
+	var before_name := Settings.player_name
+	Settings.set_temporary("player_name", "Tmp")
+	check("command-line settings aren't saved", Settings.player_name == "Tmp" and Settings._saved("player_name") == before_name)
+	Settings.player_name = before_name
+	Settings.make_permanent("player_name")
 
 
 func _controller_bindings() -> void:

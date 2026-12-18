@@ -16,6 +16,14 @@ func _init(a: App) -> void:
 	var box := UiTheme.screen(self, "Lobby", 760)
 	_info = UiTheme.label("Connecting...", 15, UiTheme.MUTED, HORIZONTAL_ALIGNMENT_CENTER, true)
 	box.add_child(_info)
+	if Net.room_code != "":
+		var link := Net.room_link(Net.room_server, Net.room_code)
+		var code_label := UiTheme.label("Room code  " + Net.room_code, 26, UiTheme.ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
+		var copy := UiTheme.button("Copy invite link", func() -> void: pass)
+		copy.pressed.connect(func() -> void:
+			DisplayServer.clipboard_set(link)
+			copy.text = "Copied!")
+		box.add_child(UiTheme.row([UiTheme.expand(code_label), copy]))
 
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 24)
@@ -68,6 +76,8 @@ func _refresh() -> void:
 		_info.text = "Hosting on port %d. Others join with one of: %s" % [app.port, ", ".join(_lan_addresses())]
 	else:
 		_info.text = "Connected. %d / %d players" % [Net.lobby_players().size(), Net.MAX_HUMANS]
+		if Net.room_code != "":
+			_info.text += ". Friends join by typing the code or pasting the invite link into Join."
 	_setup.set_config(Net.lobby["config"], Net.is_leader())
 	_start.visible = Net.is_leader()
 	_status.text = "Match in progress. You'll join next round." if Net.lobby["in_match"] \
