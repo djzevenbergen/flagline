@@ -23,18 +23,11 @@ tailscale funnel --bg 8080
 - Check it from outside, e.g. on your phone with Wi-Fi off: open `https://<address>/healthz`.
   It should say `ok`.
 
-## 3. Give your friend a build that has rooms
+## 3. Your friend needs v0.1.1 or later
 
-Release v0.1.0 doesn't have the room buttons, so publish a new release first:
-
-1. Bump `application/version` and `application/short_version` in `export_presets.cfg` (e.g. 0.1.1).
-2. Build and publish:
-   ```sh
-   tools/release.sh
-   gh release create v0.1.1 export/Flagline-windows.zip export/Flagline-mac.zip --title "Flagline 0.1.1"
-   ```
-
-(v0.1.0 can still join a room by pasting `wss://<address>/play/<CODE>` into Join, if you're in a hurry.)
+Release v0.1.1 has the room buttons. Send your friend the
+[latest release](https://github.com/djzevenbergen/flagline/releases/latest). For future releases:
+bump the version in `export_presets.cfg`, run `tools/release.sh`, then `gh release create`.
 
 ## 4. Play
 
